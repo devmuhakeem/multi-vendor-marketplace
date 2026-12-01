@@ -15,84 +15,82 @@ A responsive multi-vendor marketplace built with Next.js, TypeScript, Tailwind C
 ### Phase 3 — Cart and checkout experience
 - Dedicated cart with quantity updates, removal and vendor subtotals
 - Frontend demonstration coupons and delivery estimates
-- Delivery information form and multi-vendor order summary
 
 ### Phase 4 — Backend foundation
 - PostgreSQL relational schema managed by Prisma
-- User accounts with hashed passwords and signed, HTTP-only session cookies
-- Customer registration, login, logout and current-session endpoints
-- Vendor application workflow with pending approval status and administrator review endpoint
-- Public product catalogue API and approved-vendor product listing endpoint
-- Authenticated order creation and customer order-history endpoints with server-side price lookup, database coupon redemption and transactional stock reservation
+- Hashed-password accounts and signed HTTP-only session cookies
+- Customer authentication, vendor applications and administrator vendor review
+- Public product catalogue, product creation and customer order APIs
+- Server-side pricing, coupon validation and transactional inventory reservation
 - Order, vendor, coupon and wallet-ledger data models
-- Database health endpoint
 
-## Requirements
+### Phase 5 — Frontend/backend integration
+- Customer registration and sign-in pages
+- Live database-backed catalogue at `/catalogue`
+- Vendor application and seller dashboard at `/vendor`
+- Approved vendors can publish products and view inventory
+- Checkout submits orders to the authenticated order API
+- Customer order history at `/orders`
+- Cart IDs support both demo products and database product IDs
+
+## Requirements and setup
 
 - Node.js 20+
 - PostgreSQL 14+
 - npm
 
-## Setup
-
-1. Install dependencies:
+Install dependencies, copy `.env.example` to `.env`, configure `DATABASE_URL` and a strong `AUTH_SECRET` (at least 32 characters), then run:
 
 ```bash
 npm install
-```
-
-2. Create your environment file:
-
-```bash
-cp .env.example .env
-```
-
-3. Set `DATABASE_URL` to your PostgreSQL database and generate a strong `AUTH_SECRET` (at least 32 characters). Do not commit real credentials.
-
-4. Generate the Prisma client and create the database tables:
-
-```bash
 npm run db:generate
 npm run db:migrate -- --name init
-```
-
-5. Start the app:
-
-```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). Never commit real environment credentials.
+
+## Main routes
+
+| Route | Purpose |
+|---|---|
+| `/` | Marketplace landing page and original demo products |
+| `/catalogue` | Live database-backed products from approved vendors |
+| `/account/register` | Customer account registration |
+| `/account/login` | Sign in |
+| `/vendor` | Vendor application, product publishing and inventory |
+| `/cart` | Browser-persisted shopping cart |
+| `/checkout` | Authenticated server-side order creation |
+| `/orders` | Customer order history |
 
 ## Backend API
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/api/health` | Database connectivity |
-| POST | `/api/auth/register` | Create a customer account |
+| POST | `/api/auth/register` | Create customer account |
 | POST | `/api/auth/login` | Sign in |
 | POST | `/api/auth/logout` | Clear session |
 | GET | `/api/auth/me` | Current signed-in user |
 | POST | `/api/vendors/apply` | Submit vendor application |
-| GET | `/api/products` | Browse approved vendors' products |
-| POST | `/api/products` | Create a product for an approved vendor |
-| GET | `/api/orders` | View the signed-in customer's order history |
-| POST | `/api/orders` | Create an order, redeem an eligible database coupon and reserve stock |
-| PATCH | `/api/admin/vendors/:vendorId/review` | Approve, reject or suspend a vendor (admin only) |
+| GET | `/api/vendors/me` | Current user's vendor application |
+| GET/POST | `/api/products` | Browse or create products |
+| GET | `/api/vendor/products` | Current approved vendor's inventory |
+| GET/POST | `/api/orders` | Read order history or create an order |
+| PATCH | `/api/admin/vendors/:vendorId/review` | Admin-only vendor review |
 
-The order endpoint accepts product IDs and quantities, then calculates prices from database records. It does not trust prices sent by the browser. Multi-vendor products are stored as line items under one customer order.
+## Important limitations before production
 
-## Important security and deployment notes
+- The homepage's original featured products remain demonstration data. The live database catalogue is at `/catalogue`; only its database product IDs can be checked out through the order API.
+- The database must be configured and migrated before registration, live catalogue, vendor or order features can work.
+- Vendor applications require administrator approval before product publishing. An administrator account must be provisioned securely outside public registration.
+- Orders are created unpaid and inventory is reserved. Payment, reservation expiry/release, delivery pricing, refunds, wallet deposits/withdrawals, commissions and vendor payouts are not implemented.
+- Coupons must already exist in PostgreSQL to be accepted at checkout. The old demo coupon codes are not automatically seeded into the database.
+- Product image URLs are supplied by vendors; image upload/storage is not implemented.
+- Add rate limiting, email verification, password reset, audit logging, monitoring and security review before production.
+- Database credentials were not supplied during this phase, so migrations and live API tests have not been run.
 
-- Never commit `.env`, database passwords, or authentication secrets.
-- Customer registration cannot create administrator accounts.
-- Vendor applications remain pending until an administrator approves them through `PATCH /api/admin/vendors/:vendorId/review`. An administrator account must be provisioned securely outside public registration.
-- Payment processing, wallet deposits/withdrawals, refunds, commission settlement, vendor payouts, rate limiting, email verification and password reset are not enabled in this phase. Coupon redemption is server-validated when a coupon has been created in the database.
-- The existing homepage catalogue and browser cart remain demo data until the frontend is connected to these APIs.
-- The order API creates an unpaid order and reserves inventory in a database transaction. A payment/expiry workflow must be added before production use so unpaid reservations can be released.
-- Use HTTPS in production and configure secrets in your hosting provider.
-
-## Production build
+## Production commands
 
 ```bash
 npm run build
