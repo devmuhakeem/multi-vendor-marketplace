@@ -219,7 +219,7 @@ model Payment {
   id String @id @default(cuid())
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
-  orderId String?
+  orderId String? @unique
   order Order? @relation(fields: [orderId], references: [id], onDelete: Restrict)
   walletTransactionId String? @unique
   walletTransaction WalletTransaction? @relation(fields: [walletTransactionId], references: [id], onDelete: Restrict)

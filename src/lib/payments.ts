@@ -39,6 +39,16 @@ export async function settleVerifiedPayment(reference: string, providerAmountKob
     if (!payment) throw new Error("Payment reference was not found.");
     if (payment.status === "PAID") return { alreadySettled: true, kind: payment.kind };
     if (payment.status !== "PENDING" || payment.amountKobo !== providerAmountKobo || payment.currency !== currency || currency !== "NGN") throw new Error("Payment details do not match the pending transaction.");
+
+    // Claim the pending reference atomically. Concurrent webhook and callback requests
+    // cannot credit a wallet or create vendor earnings twice.
+    const claimed = await tx.payment.updateMany({ where: { id: payment.id, status: "PENDING", amountKobo: providerAmountKobo, currency }, data: { status: "PAID", paidAt: new Date() } });
+    if (claimed.count !== 1) {
+      const current = await tx.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
+      if (current?.status === "PAID") return { alreadySettled: true, kind: payment.kind };
+      throw new Error("Payment is already being processed. Please check again shortly.");
+    }
+
     if (payment.kind === "ORDER") {
       if (!payment.order || payment.order.paymentStatus !== "UNPAID" || payment.order.total * 100 !== providerAmountKobo) throw new Error("Order payment does not match the outstanding order balance.");
       await tx.order.update({ where: { id: payment.order.id }, data: { paymentStatus: "PAID", status: "CONFIRMED" } });
@@ -53,7 +63,6 @@ export async function settleVerifiedPayment(reference: string, providerAmountKob
       await tx.wallet.update({ where: { id: payment.walletTransaction.walletId }, data: { balance: { increment: payment.walletTransaction.amount } } });
       await tx.walletTransaction.update({ where: { id: payment.walletTransaction.id }, data: { status: "COMPLETED" } });
     }
-    await tx.payment.update({ where: { id: payment.id }, data: { status: "PAID", paidAt: new Date() } });
     return { alreadySettled: false, kind: payment.kind };
   });
 }
