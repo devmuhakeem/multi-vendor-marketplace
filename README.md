@@ -3,96 +3,79 @@
 A responsive multi-vendor marketplace built with Next.js, TypeScript, Tailwind CSS, Prisma and PostgreSQL.
 
 ## Development phases
+- **Phase 1:** Responsive marketplace foundation, categories, search and vendor highlights.
+- **Phase 2:** Product detail pages and persistent shopping cart.
+- **Phase 3:** Cart and checkout experience with demonstration coupons.
+- **Phase 4:** PostgreSQL/Prisma schema, authentication, vendor review, product and order APIs.
+- **Phase 5:** Customer registration/login, live catalogue, vendor dashboard, product publishing and order history.
+- **Phase 6:** Paystack checkout and webhook verification, wallet deposits, commission accounting and vendor payout requests.
 
-### Phase 1 — Marketplace foundation
-- Responsive marketplace homepage and navigation
-- Category browsing, search, promotional sections and vendor highlights
+## Setup
+Requirements: Node.js 20+, PostgreSQL 14+, npm.
 
-### Phase 2 — Product discovery
-- Product detail routes, galleries and option selection
-- Shared browser-persisted cart foundation
+Copy `.env.example` to `.env` and configure:
+- `DATABASE_URL`: PostgreSQL connection string.
+- `AUTH_SECRET`: random secret with at least 32 characters.
+- `APP_URL`: public application origin (for Paystack callback URLs).
+- `PAYSTACK_SECRET_KEY`: Paystack **secret** key stored only on the server. Never expose it with a `NEXT_PUBLIC_` prefix.
 
-### Phase 3 — Cart and checkout experience
-- Dedicated cart with quantity updates, removal and vendor subtotals
-- Frontend demonstration coupons and delivery estimates
-
-### Phase 4 — Backend foundation
-- PostgreSQL relational schema managed by Prisma
-- Hashed-password accounts and signed HTTP-only session cookies
-- Customer authentication, vendor applications and administrator vendor review
-- Public product catalogue, product creation and customer order APIs
-- Server-side pricing, coupon validation and transactional inventory reservation
-- Order, vendor, coupon and wallet-ledger data models
-
-### Phase 5 — Frontend/backend integration
-- Customer registration and sign-in pages
-- Live database-backed catalogue at `/catalogue`
-- Vendor application and seller dashboard at `/vendor`
-- Approved vendors can publish products and view inventory
-- Checkout submits orders to the authenticated order API
-- Customer order history at `/orders`
-- Cart IDs support both demo products and database product IDs
-
-## Requirements and setup
-
-- Node.js 20+
-- PostgreSQL 14+
-- npm
-
-Install dependencies, copy `.env.example` to `.env`, configure `DATABASE_URL` and a strong `AUTH_SECRET` (at least 32 characters), then run:
-
+Then run:
 ```bash
 npm install
 npm run db:generate
 npm run db:migrate -- --name init
 npm run dev
 ```
-
-Open [http://localhost:3000](http://localhost:3000). Never commit real environment credentials.
+For an existing Phase 4/5 database, create the additive Phase 6 migration:
+```bash
+npm run db:migrate -- --name phase6_payments_wallet_settlements
+```
 
 ## Main routes
-
 | Route | Purpose |
 |---|---|
-| `/` | Marketplace landing page and original demo products |
-| `/catalogue` | Live database-backed products from approved vendors |
-| `/account/register` | Customer account registration |
-| `/account/login` | Sign in |
-| `/vendor` | Vendor application, product publishing and inventory |
-| `/cart` | Browser-persisted shopping cart |
-| `/checkout` | Authenticated server-side order creation |
+| `/` | Marketplace home and demo-featured products |
+| `/catalogue` | Live products from approved vendors |
+| `/account/register`, `/account/login` | Customer authentication |
+| `/vendor` | Vendor application and product inventory |
+| `/vendor/earnings` | Vendor earnings and payout requests |
+| `/cart`, `/checkout` | Cart and payment checkout |
 | `/orders` | Customer order history |
+| `/wallet` | Wallet balance, transactions and Paystack deposits |
+| `/payment/callback` | Provider payment verification result |
 
-## Backend API
-
+## Phase 6 payment endpoints
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/health` | Database connectivity |
-| POST | `/api/auth/register` | Create customer account |
-| POST | `/api/auth/login` | Sign in |
-| POST | `/api/auth/logout` | Clear session |
-| GET | `/api/auth/me` | Current signed-in user |
-| POST | `/api/vendors/apply` | Submit vendor application |
-| GET | `/api/vendors/me` | Current user's vendor application |
-| GET/POST | `/api/products` | Browse or create products |
-| GET | `/api/vendor/products` | Current approved vendor's inventory |
-| GET/POST | `/api/orders` | Read order history or create an order |
-| PATCH | `/api/admin/vendors/:vendorId/review` | Admin-only vendor review |
+| POST | `/api/payments/initialize` | Initialize payment for the signed-in user's order |
+| POST | `/api/payments/verify` | Verify a reference directly with Paystack |
+| POST | `/api/payments/webhook` | Verify Paystack signature and settle successful payment |
+| GET | `/api/wallet` | Wallet balance and recent ledger entries |
+| POST | `/api/wallet/deposit` | Start a wallet top-up |
+| GET | `/api/vendor/earnings` | Vendor earning and payout history |
+| POST | `/api/vendor/payouts` | Request a payout against available earnings |
+| PATCH | `/api/admin/payouts/:payoutId` | Admin approve, reject or mark an approved payout paid |
 
-## Important limitations before production
+## Commission and payout behavior
+- Vendor commission is calculated from the vendor's configured `commissionBps` (default 1,000 basis points / 10%) only after verified order payment.
+- Vendor net earnings are recorded per order line.
+- Payout requests allocate exact amounts against available earnings. Rejected requests release their allocations; an admin marks an approved request paid after completing the actual transfer.
+- Payout transfer to a bank is **not automated** in this phase. Do not mark a payout paid until funds have actually been transferred and reconciled.
 
-- The homepage's original featured products remain demonstration data. The live database catalogue is at `/catalogue`; only its database product IDs can be checked out through the order API.
-- The database must be configured and migrated before registration, live catalogue, vendor or order features can work.
-- Vendor applications require administrator approval before product publishing. An administrator account must be provisioned securely outside public registration.
-- Orders are created unpaid and inventory is reserved. Payment, reservation expiry/release, delivery pricing, refunds, wallet deposits/withdrawals, commissions and vendor payouts are not implemented.
-- Coupons must already exist in PostgreSQL to be accepted at checkout. The old demo coupon codes are not automatically seeded into the database.
-- Product image URLs are supplied by vendors; image upload/storage is not implemented.
-- Add rate limiting, email verification, password reset, audit logging, monitoring and security review before production.
-- Database credentials were not supplied during this phase, so migrations and live API tests have not been run.
+## Payment configuration
+1. Create/configure a Paystack account and use its test secret key for sandbox testing.
+2. Set `PAYSTACK_SECRET_KEY` in the hosting provider's server-side environment settings.
+3. Set `APP_URL` to the deployed HTTPS origin.
+4. Configure the Paystack webhook URL as `https://YOUR_DOMAIN/api/payments/webhook`.
+5. Apply database migrations before testing.
+6. Test successful, failed, duplicate webhook, amount mismatch and wallet deposit flows before switching to live keys.
 
-## Production commands
+Paystack secret keys must never be committed to GitHub or sent to the browser. Payment status is changed only after server-side verification; the browser redirect alone is not proof of payment.
 
-```bash
-npm run build
-npm start
-```
+## Remaining production work
+- Vendor bank-account onboarding and automated payout disbursement are not implemented.
+- Wallet balance can be funded, but wallet checkout spending, refunds and chargebacks are not implemented.
+- Shipping charges, tax, order cancellation/stock release, partial refunds and dispute workflows need implementation.
+- Add rate limiting, email verification, password reset, audit logs, monitoring and a security review.
+- Existing orders created before Phase 6 remain unpaid; no payment records are created retroactively.
+- Configure Paystack and PostgreSQL credentials before expecting live payment features to work.

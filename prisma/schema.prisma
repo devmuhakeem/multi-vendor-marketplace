@@ -12,14 +12,12 @@ enum UserRole {
   VENDOR
   ADMIN
 }
-
 enum VendorStatus {
   PENDING
   APPROVED
   REJECTED
   SUSPENDED
 }
-
 enum OrderStatus {
   PENDING
   CONFIRMED
@@ -28,7 +26,6 @@ enum OrderStatus {
   DELIVERED
   CANCELLED
 }
-
 enum PaymentStatus {
   UNPAID
   PENDING
@@ -36,12 +33,10 @@ enum PaymentStatus {
   FAILED
   REFUNDED
 }
-
 enum CouponType {
   PERCENTAGE
   FIXED
 }
-
 enum WalletTransactionType {
   DEPOSIT
   PURCHASE
@@ -49,155 +44,238 @@ enum WalletTransactionType {
   ADJUSTMENT
   WITHDRAWAL
 }
-
 enum WalletTransactionStatus {
   PENDING
   COMPLETED
   FAILED
 }
+enum PaymentKind {
+  ORDER
+  WALLET_TOPUP
+}
+enum PaymentRecordStatus {
+  PENDING
+  PAID
+  FAILED
+}
+enum VendorEarningStatus {
+  AVAILABLE
+  PAID
+}
+enum VendorPayoutStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PAID
+}
 
 model User {
-  id           String    @id @default(cuid())
-  name         String
-  email        String    @unique
+  id String @id @default(cuid())
+  name String
+  email String @unique
   passwordHash String
-  phone        String?
-  role         UserRole  @default(CUSTOMER)
-  vendor       Vendor?
-  orders       Order[]
-  wallet       Wallet?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-
+  phone String?
+  role UserRole @default(CUSTOMER)
+  vendor Vendor?
+  orders Order[]
+  wallet Wallet?
+  payments Payment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@index([role])
 }
 
 model Vendor {
-  id             String       @id @default(cuid())
-  userId         String       @unique
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  storeName      String
-  slug           String       @unique
-  description    String?
-  supportEmail   String?
-  supportPhone   String?
-  status         VendorStatus @default(PENDING)
-  commissionBps  Int          @default(1000)
-  products       Product[]
-  orderItems     OrderItem[]
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeName String
+  slug String @unique
+  description String?
+  supportEmail String?
+  supportPhone String?
+  status VendorStatus @default(PENDING)
+  commissionBps Int @default(1000)
+  products Product[]
+  orderItems OrderItem[]
+  earnings VendorEarning[]
+  payouts VendorPayout[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@index([status])
 }
 
 model Product {
-  id             String      @id @default(cuid())
-  vendorId       String
-  vendor         Vendor      @relation(fields: [vendorId], references: [id], onDelete: Restrict)
-  name           String
-  slug           String
-  description    String
-  category       String
-  price          Int
+  id String @id @default(cuid())
+  vendorId String
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  name String
+  slug String
+  description String
+  category String
+  price Int
   compareAtPrice Int?
-  stock          Int         @default(0)
-  images         String[]
-  options        Json?
-  wholesaleMin   Int?
-  active         Boolean     @default(true)
-  orderItems     OrderItem[]
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-
+  stock Int @default(0)
+  images String[]
+  options Json?
+  wholesaleMin Int?
+  active Boolean @default(true)
+  orderItems OrderItem[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@unique([vendorId, slug])
   @@index([category, active])
   @@index([vendorId, active])
 }
 
 model Order {
-  id              String        @id @default(cuid())
-  orderNumber     String        @unique
-  userId          String
-  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  status          OrderStatus   @default(PENDING)
-  paymentStatus   PaymentStatus @default(UNPAID)
-  currency        String        @default("NGN")
-  subtotal        Int
-  discountTotal   Int           @default(0)
-  shippingTotal   Int           @default(0)
-  total           Int
-  couponCode      String?
-  customerName    String
-  customerEmail   String
-  customerPhone   String
-  addressLine     String
-  city            String
-  state           String
-  deliveryNote    String?
-  items           OrderItem[]
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-
+  id String @id @default(cuid())
+  orderNumber String @unique
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status OrderStatus @default(PENDING)
+  paymentStatus PaymentStatus @default(UNPAID)
+  currency String @default("NGN")
+  subtotal Int
+  discountTotal Int @default(0)
+  shippingTotal Int @default(0)
+  total Int
+  couponCode String?
+  customerName String
+  customerEmail String
+  customerPhone String
+  addressLine String
+  city String
+  state String
+  deliveryNote String?
+  items OrderItem[]
+  payments Payment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@index([userId, createdAt])
   @@index([status, paymentStatus])
 }
 
 model OrderItem {
-  id          String   @id @default(cuid())
-  orderId     String
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId   String
-  product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
-  vendorId    String
-  vendor      Vendor   @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  id String @id @default(cuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  vendorId String
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   productName String
-  unitPrice   Int
-  quantity    Int
-  options     Json?
-
+  unitPrice Int
+  quantity Int
+  options Json?
+  earning VendorEarning?
   @@index([orderId])
   @@index([vendorId])
 }
 
 model Coupon {
-  id          String     @id @default(cuid())
-  code        String     @unique
-  type        CouponType
-  value       Int
-  minimum     Int        @default(0)
+  id String @id @default(cuid())
+  code String @unique
+  type CouponType
+  value Int
+  minimum Int @default(0)
   maxDiscount Int?
-  usageLimit  Int?
-  usedCount   Int        @default(0)
-  startsAt    DateTime?
-  expiresAt   DateTime?
-  active      Boolean    @default(true)
-  createdAt   DateTime   @default(now())
+  usageLimit Int?
+  usedCount Int @default(0)
+  startsAt DateTime?
+  expiresAt DateTime?
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
 }
 
 model Wallet {
-  id           String              @id @default(cuid())
-  userId       String              @unique
-  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  balance      Int                 @default(0)
-  currency     String              @default("NGN")
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance Int @default(0)
+  currency String @default("NGN")
   transactions WalletTransaction[]
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model WalletTransaction {
-  id          String                  @id @default(cuid())
-  walletId    String
-  wallet      Wallet                  @relation(fields: [walletId], references: [id], onDelete: Restrict)
-  type        WalletTransactionType
-  status      WalletTransactionStatus @default(PENDING)
-  amount      Int
-  reference   String                  @unique
+  id String @id @default(cuid())
+  walletId String
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  type WalletTransactionType
+  status WalletTransactionStatus @default(PENDING)
+  amount Int
+  reference String @unique
   description String?
-  metadata    Json?
-  createdAt   DateTime                @default(now())
-
+  metadata Json?
+  payment Payment?
+  createdAt DateTime @default(now())
   @@index([walletId, createdAt])
   @@index([status, type])
+}
+
+model Payment {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  orderId String?
+  order Order? @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  walletTransactionId String? @unique
+  walletTransaction WalletTransaction? @relation(fields: [walletTransactionId], references: [id], onDelete: Restrict)
+  kind PaymentKind
+  provider String @default("PAYSTACK")
+  status PaymentRecordStatus @default(PENDING)
+  reference String @unique
+  amountKobo Int
+  currency String @default("NGN")
+  authorizationUrl String?
+  accessCode String?
+  paidAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId, createdAt])
+  @@index([status, kind])
+}
+
+model VendorEarning {
+  id String @id @default(cuid())
+  vendorId String
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  orderItemId String @unique
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  grossAmount Int
+  commissionAmount Int
+  netAmount Int
+  status VendorEarningStatus @default(AVAILABLE)
+  allocations VendorPayoutAllocation[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([vendorId, status, createdAt])
+}
+
+model VendorPayout {
+  id String @id @default(cuid())
+  vendorId String
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  amount Int
+  reference String @unique
+  status VendorPayoutStatus @default(REQUESTED)
+  adminNote String?
+  allocations VendorPayoutAllocation[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([vendorId, status, createdAt])
+}
+
+model VendorPayoutAllocation {
+  id String @id @default(cuid())
+  payoutId String
+  payout VendorPayout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  earningId String
+  earning VendorEarning @relation(fields: [earningId], references: [id], onDelete: Restrict)
+  amount Int
+  createdAt DateTime @default(now())
+  @@unique([payoutId, earningId])
+  @@index([earningId])
 }
